@@ -8,7 +8,7 @@ spec.loader.exec_module(pa)
 
 
 def test_pearson_textbook_value():
-    # učebnicová hodnota: r = 0.3, alfa 0.05, power 0.8 -> 85 pacientů
+    # textbook value: r = 0.3, alpha 0.05, power 0.8 -> 85 patients
     assert pa.n_correlation(0.3, spearman=False) == 85
 
 
@@ -18,7 +18,7 @@ def test_min_detectable_r_is_inverse():
 
 
 def test_two_groups_equal_split():
-    # d = 0.8, skupiny 50/50, t-test ~ 50 celkem; Mann–Whitney o něco víc
+    # d = 0.8, groups 50/50, t-test ~ 50 in total; Mann-Whitney slightly more
     assert 49 <= pa.n_two_groups(0.8, 0.5, mann_whitney=False) <= 52
 
 

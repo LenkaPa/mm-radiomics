@@ -219,9 +219,12 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# data a výsledky do repozitáře nepatří
+# data and results do not belong in the repository
 data/
 results/
 *.nii.gz
 *.dcm
 .DS_Store
+
+# personal configuration with local paths
+config.local.yaml

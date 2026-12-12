@@ -1,5 +1,5 @@
-"""Krok 5: interaktivní HTML report (Plotly + Jinja2), CSV a statické obrázky."""
+"""Step 5: interactive HTML report (Plotly + Jinja2), CSV tables and static figures."""
 
 
 def run(cfg):
-    raise NotImplementedError("Report zatím není hotový.")
+    raise NotImplementedError("Report is not implemented yet.")

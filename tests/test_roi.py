@@ -9,8 +9,8 @@ def test_healthy_bone_excludes_dilated_lesion():
     lesions[5, 5, 5] = 1
     bone = healthy_bone(spine, lesions, spacing_mm=(1, 1, 1), dilation_mm=2)
     assert not bone[5, 5, 5]
-    assert not bone[5, 5, 7]       # 2 mm od léze -> vyřazeno
-    assert bone[5, 5, 8]           # 3 mm od léze -> zůstává
+    assert not bone[5, 5, 7]       # 2 mm from the lesion -> removed
+    assert bone[5, 5, 8]           # 3 mm from the lesion -> kept
     assert bone[0, 0, 0]
 
 

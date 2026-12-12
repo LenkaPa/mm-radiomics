@@ -1,11 +1,11 @@
-"""Hledání a načítání DICOM sérií (VMI 40 keV, potlačení vápníku)."""
+"""Finding and reading DICOM series (VMI 40 keV, calcium suppression)."""
 import csv
 import os
 import re
 
 import numpy as np
 
-# název rekonstrukce v config.yaml -> sloupec v tabulce TCIA (Table_of_image_data_description.tsv)
+# reconstruction name in config.yaml -> column of the TCIA table (Table_of_image_data_description.tsv)
 SERIES_COLUMNS = {
     "conventional": "Conventional CT Series Instance UID",
     "VMI40": "MonoE 40keV[HU] Series Instance UID",
@@ -17,16 +17,17 @@ SERIES_COLUMNS = {
     "CaSupp100": "Calcium Suppression 100 Index[HU*] Series Instance UID",
 }
 
-# iCloud při synchronizaci vytváří rozbité kopie "1-001 2.dcm", "1-001 3.dcm" ...
+# iCloud sync can create broken copies such as "1-001 2.dcm", "1-001 3.dcm"
 _ICLOUD_DUPLICATE = re.compile(r" \d+(\.[^.]*)?$")
 
 
 def is_icloud_duplicate(name):
+    """True for file names like '1-001 2.dcm' (duplicate created by iCloud)."""
     return bool(_ICLOUD_DUPLICATE.search(name))
 
 
 def read_series_table(path):
-    """Vrátí {Patient ID: {rekonstrukce: Series Instance UID}} z tabulky TCIA."""
+    """Return {Patient ID: {reconstruction: Series Instance UID}} from the TCIA table."""
     out = {}
     with open(path, newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f, delimiter="\t"):
@@ -36,7 +37,7 @@ def read_series_table(path):
 
 
 def index_folders(images_dir):
-    """Jednou projde složku s DICOM a vrátí seznam všech podsložek (rychlejší než hledat pokaždé)."""
+    """Walk the DICOM folder once and return all subfolders (faster than searching for every series)."""
     folders = []
     for root, dirs, _files in os.walk(images_dir):
         dirs[:] = [d for d in dirs if not d.startswith(".")]
@@ -45,7 +46,7 @@ def index_folders(images_dir):
 
 
 def find_series_folder(folders, uid):
-    """Najde složku, jejíž název končí UID série (TCIA ji pojmenuje např. CT_<UID>)."""
+    """Return the folder whose name ends with the series UID (TCIA names it e.g. CT_<UID>), or None."""
     if not uid:
         return None
     for folder in folders:
@@ -55,14 +56,14 @@ def find_series_folder(folders, uid):
 
 
 def read_volume(folder, log=print):
-    """Načte sérii jako 3D obraz SimpleITK (hodnoty v HU), řezy seřadí podle polohy z.
+    """Read a series as a 3D SimpleITK image (values in HU), slices sorted by z position.
 
-    Přeskočí skryté soubory, duplikáty z iCloudu ('xxx 2.dcm') a soubory, které nejsou DICOM.
+    Hidden files, iCloud duplicates ('xxx 2.dcm') and non-DICOM files are skipped.
     """
     import pydicom
     import SimpleITK as sitk
 
-    slices = {}  # poloha z -> cesta
+    slices = {}  # z position -> file path
     for name in sorted(os.listdir(folder)):
         if name.startswith(".") or is_icloud_duplicate(name):
             continue
@@ -73,17 +74,17 @@ def read_volume(folder, log=print):
             ds = pydicom.dcmread(path, stop_before_pixels=True, specific_tags=["ImagePositionPatient"])
             slices.setdefault(float(ds.ImagePositionPatient[2]), path)
         except Exception:
-            log(f"    přeskakuji (není DICOM řez): {name}")
+            log(f"    skipping (not a DICOM slice): {name}")
     if len(slices) < 2:
-        raise ValueError(f"Ve složce {folder} nejsou DICOM řezy.")
+        raise ValueError(f"No DICOM slices in {folder}.")
     z = sorted(slices)
 
-    # mezery mezi řezy mají být všude stejné, jinak některé řezy chybí
+    # slice gaps should be constant; a larger gap means missing slices
     gaps = np.diff(z)
     if gaps.max() > 1.5 * np.median(gaps):
-        log(f"    POZOR: chybí řezy (největší mezera {gaps.max():.2f} mm, běžná {np.median(gaps):.2f} mm)."
-            " Stáhni sérii znovu, jinak masky nebudou sedět.")
+        log(f"    WARNING: missing slices (largest gap {gaps.max():.2f} mm, usual {np.median(gaps):.2f} mm)."
+            " Download the series again, otherwise the masks will not align.")
 
     reader = sitk.ImageSeriesReader()
     reader.SetFileNames([slices[k] for k in z])
-    return reader.Execute()  # Rescale Slope/Intercept se použije samo -> HU
+    return reader.Execute()  # Rescale Slope/Intercept is applied automatically -> HU

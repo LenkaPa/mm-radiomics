@@ -1,4 +1,4 @@
-"""Extrakce na malých umělých datech (DICOM série + masky), bez skutečných dat."""
+"""Feature extraction on small synthetic data (DICOM series + masks), no real data needed."""
 import csv
 
 import numpy as np
@@ -14,7 +14,7 @@ UID = "1.2.3.4.5"
 
 
 def make_dataset(root, exam="Myel_900"):
-    """Umělé CT 40x40x30 s 'páteří' (2 obratle) a dvěma lézemi; řezy jako DICOM soubory."""
+    """Synthetic CT 40x40x30 with a 'spine' (2 vertebrae) and two lesions, written as DICOM slices."""
     rng = np.random.default_rng(0)
     shape = (30, 40, 40)  # z, y, x
     ct = rng.normal(200, 40, shape).astype(np.int16)
@@ -41,7 +41,7 @@ def make_dataset(root, exam="Myel_900"):
         sl.SetMetaData("0008|0060", "CT")
         writer.SetFileName(str(series_dir / f"1-{k + 1:03d}.dcm"))
         writer.Execute(sl)
-    # rozbitý duplikát z iCloudu – musí se přeskočit
+    # broken iCloud duplicate, must be skipped
     (series_dir / "1-001 2.dcm").write_bytes(b"broken")
 
     mask_dir = root / "masks" / exam
@@ -79,10 +79,10 @@ def test_extract_end_to_end(tmp_path):
         rows = list(csv.DictReader(f))
     assert [(r["roi"], r["roi_id"]) for r in rows] == [
         ("lesion", "1"), ("lesion", "2"), ("healthy_bone", "0"), ("vertebra", "20"), ("vertebra", "21")]
-    assert float(rows[0]["firstorder_Mean"]) < float(rows[2]["firstorder_Mean"])  # léze je tmavší
+    assert float(rows[0]["firstorder_Mean"]) < float(rows[2]["firstorder_Mean"])  # lesion is darker
     assert (tmp_path / "results" / "features.csv").exists()
 
-    # druhý běh nic nepřepočítává
+    # second run recomputes nothing
     mtime = out.stat().st_mtime
     extract.run(cfg)
     assert out.stat().st_mtime == mtime

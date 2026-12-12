@@ -1,40 +1,40 @@
-"""Power analýza pro hypotézy H1–H4 (kolik pacientů je potřeba).
+"""Power analysis for hypotheses H1-H4 (how many patients are needed).
 
-Spuštění:  python scripts/power_analysis.py
-Volitelně: python scripts/power_analysis.py --n-available 44 --power 0.8
+Run:      python scripts/power_analysis.py
+Options:  python scripts/power_analysis.py --n-available 44 --power 0.8
 
-Vše je na úrovni pacienta (jeden řádek = jeden pacient), protože report
-i testy se dělají po pacientech (dohoda s vedoucím 10. 11. 2026).
+Everything is at patient level (one row = one patient), because tests and the report are per patient.
 
-Dva typy testů:
-  * korelace (Spearman): spojitý marker, např. % plazmocytů v dřeni (H2),
-    počet CTCs (H1, pokud bude číslo)
-  * dvě skupiny (Mann–Whitney): marker ano/ne, např. paraskeletální ložisko (H3),
-    vysoce riziková cytogenetika (H4), CTCs nad hranicí (H1)
+Two kinds of tests:
+  * correlation (Spearman): continuous marker, e.g. % plasma cells in bone marrow (H2),
+    circulating tumour cells (H1, if numeric)
+  * two groups (Mann-Whitney): yes/no marker, e.g. paraskeletal disease (H3),
+    high-risk cytogenetics (H4), CTCs above a cut-off (H1)
 
-Vzorce (normální aproximace, běžně v učebnicích):
-  * korelace: Fisherova z-transformace, n = ((z_a + z_b) / atanh(r))^2 + 3;
-    pro Spearmana se rozptyl násobí (1 + r^2 / 2) (Bonett & Wright 2000)
-  * dvě skupiny: N = (z_a + z_b)^2 / (d^2 * p * (1 - p)), p = podíl menší skupiny;
-    pro Mann–Whitney se dělí asymptotickou relativní eficiencí 0.864 (nejhorší případ
-    pro spojitá rozdělení je 0.864, pro normální rozdělení 0.955)
-  * více příznaků najednou: hladina alfa se dělí počtem testovaných příznaků
-    (Bonferroni). Je to přísnější než FDR v pipeline, takže čísla jsou "na jistotu".
+Formulas (normal approximation, standard textbook versions):
+  * correlation: Fisher z-transformation, n = ((z_a + z_b) / atanh(r))^2 + 3;
+    for Spearman the variance is multiplied by (1 + r^2 / 2) (Bonett & Wright 2000)
+  * two groups: N = (z_a + z_b)^2 / (d^2 * p * (1 - p)), p = share of the smaller group;
+    for Mann-Whitney divided by the asymptotic relative efficiency 0.864 (worst case
+    for continuous distributions; 0.955 for normal distributions)
+  * several features at once: alpha is divided by the number of tested features
+    (Bonferroni). This is stricter than the FDR used in the pipeline, so the numbers are conservative.
 """
 import argparse
 import math
 
 from scipy.stats import norm
 
-ARE_MANN_WHITNEY = 0.864
+ARE_MANN_WHITNEY = 0.864  # asymptotic relative efficiency of Mann-Whitney vs. t-test
 
 
 def z_sum(alpha, power):
+    """z_(1-alpha/2) + z_power."""
     return norm.ppf(1 - alpha / 2) + norm.ppf(power)
 
 
 def n_correlation(r, alpha=0.05, power=0.8, spearman=True):
-    """Potřebný počet pacientů pro korelaci o síle r (oboustranný test)."""
+    """Number of patients needed to detect a correlation of strength r (two-sided test)."""
     n = (z_sum(alpha, power) / math.atanh(abs(r))) ** 2
     if spearman:
         n *= 1 + r ** 2 / 2
@@ -42,7 +42,7 @@ def n_correlation(r, alpha=0.05, power=0.8, spearman=True):
 
 
 def min_detectable_r(n, alpha=0.05, power=0.8, spearman=True):
-    """Nejslabší korelace, kterou při n pacientech ještě spolehlivě zachytím."""
+    """Weakest correlation that can still be detected with n patients."""
     lo, hi = 0.001, 0.999
     for _ in range(60):
         mid = (lo + hi) / 2
@@ -54,7 +54,7 @@ def min_detectable_r(n, alpha=0.05, power=0.8, spearman=True):
 
 
 def n_two_groups(d, p_minor, alpha=0.05, power=0.8, mann_whitney=True):
-    """Potřebný celkový počet pacientů pro rozdíl dvou skupin (Cohenovo d)."""
+    """Total number of patients needed to detect a two-group difference (Cohen's d)."""
     n = z_sum(alpha, power) ** 2 / (d ** 2 * p_minor * (1 - p_minor))
     if mann_whitney:
         n /= ARE_MANN_WHITNEY
@@ -62,75 +62,76 @@ def n_two_groups(d, p_minor, alpha=0.05, power=0.8, mann_whitney=True):
 
 
 def min_detectable_d(n, p_minor, alpha=0.05, power=0.8, mann_whitney=True):
-    """Nejmenší rozdíl skupin (Cohenovo d), který při n pacientech ještě zachytím."""
+    """Smallest group difference (Cohen's d) that can still be detected with n patients."""
     d = z_sum(alpha, power) / math.sqrt(n * p_minor * (1 - p_minor))
     if mann_whitney:
         d /= math.sqrt(ARE_MANN_WHITNEY)
     return d
 
 
-# Skutečná kohorta "při diagnóze" (CT do ± 31 dní od zahájení 1. linie léčby),
-# spočítáno z tabulky FNB sCTmyelomForVUT16_9_2026.xlsx dne 10. 11. 2026.
+# Actual at-diagnosis cohort (CT within 31 days of the start of first-line treatment):
+# name: (test type, number of patients, share of the smaller group)
 COHORT = {
-    "H1 CTCs (%) – korelace": ("corr", 35, None),
-    "H2 % plazmocytů FC – korelace": ("corr", 39, None),
-    "H3 paraskeletální ložisko ano/ne": ("groups", 37, 14 / 37),
-    "H4 vysoce riziková cytogenetika ano/ne": ("groups", 24, 8 / 24),
+    "H1 CTCs (%), correlation": ("corr", 35, None),
+    "H2 % plasma cells (FC), correlation": ("corr", 39, None),
+    "H3 paraskeletal disease yes/no": ("groups", 37, 14 / 37),
+    "H4 high-risk cytogenetics yes/no": ("groups", 24, 8 / 24),
 }
 
 
 def d_from_r(r):
-    """Převod korelace na Cohenovo d (Cohen 1988), jen pro orientační srovnání."""
+    """Convert a correlation to Cohen's d (Cohen 1988), for rough comparison only."""
     return 2 * r / math.sqrt(1 - r ** 2)
 
 
 def main():
+    """Print required and minimal detectable effect sizes for the planned tests."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--n-available", type=int, nargs="*", default=[67, 48, 44],
-                    help="dostupné počty pacientů (vše / 1. linie / 1. linie s %% plazmocytů)")
+                    help="available numbers of patients (all / first line / first line with %% plasma cells)")
     ap.add_argument("--power", type=float, default=0.8)
     ap.add_argument("--features", type=int, nargs="*", default=[1, 10, 30],
-                    help="kolik příznaků testuji (1 = jeden předem vybraný)")
+                    help="number of tested features (1 = one pre-selected feature)")
     args = ap.parse_args()
     pw = args.power
 
-    print(f"Síla testu (power) = {pw}, alfa = 0.05 dělená počtem příznaků\n")
+    print(f"Power = {pw}, alpha = 0.05 divided by the number of features\n")
 
-    print("KORELACE (H2, H1 jako číslo) – potřebný počet pacientů")
+    print("CORRELATION (H2, H1 as a number): required number of patients")
     scen = [(0.54, "Reinert 2021, difference entropy"),
             (0.49, "Reinert 2021, uniformity"),
-            (0.50, "Rišian 2026, nejsilnější příznak vs. beta2M"),
-            (0.30, "Rišian 2026, průměr vs. % plazmocytů"),
-            (0.40, "střed")]
-    print(f"{'r':>5} " + " ".join(f"{k:>4} příz." for k in args.features) + "  zdroj")
+            (0.50, "Rišian 2026, strongest feature vs. beta2M"),
+            (0.30, "Rišian 2026, mean vs. % plasma cells"),
+            (0.40, "middle")]
+    print(f"{'r':>5} " + " ".join(f"{k:>4} feat." for k in args.features) + "  source")
     for r, src in scen:
         row = " ".join(f"{n_correlation(r, 0.05 / k, pw):>9}" for k in args.features)
         print(f"{r:>5.2f} {row}  {src}")
 
-    print("\nNejslabší zachytitelná korelace při dostupném počtu pacientů")
+    print("\nWeakest detectable correlation for the available number of patients")
     for n in args.n_available:
-        row = ", ".join(f"{k} příz.: |r| >= {min_detectable_r(n, 0.05 / k, pw):.2f}"
+        row = ", ".join(f"{k} feat.: |r| >= {min_detectable_r(n, 0.05 / k, pw):.2f}"
                         for k in args.features)
         print(f"  N = {n:>3}: {row}")
 
-    print("\nDVĚ SKUPINY (H3 paraskelet., H4 cytogenetika, H1 CTCs nad hranicí)")
-    print("potřebný CELKOVÝ počet pacientů, Mann–Whitney")
-    print(f"{'d':>5} {'menší skup.':>11} " + " ".join(f"{k:>4} příz." for k in args.features))
+    print("\nTWO GROUPS (H3 paraskeletal, H4 cytogenetics, H1 CTCs above cut-off)")
+    print("required TOTAL number of patients, Mann-Whitney")
+    print(f"{'d':>5} {'small grp':>11} " + " ".join(f"{k:>4} feat." for k in args.features))
     for d in (0.8, 1.1):
         for p in (0.15, 0.25, 0.40):
             row = " ".join(f"{n_two_groups(d, p, 0.05 / k, pw):>9}" for k in args.features)
             print(f"{d:>5.1f} {p:>10.0%} {row}")
-    print(f"\n(pro srovnání: r = 0.49 odpovídá d = {d_from_r(0.49):.2f})")
+    print(f"\n(for comparison: r = 0.49 corresponds to d = {d_from_r(0.49):.2f})")
 
-    print("\nSKUTEČNÁ KOHORTA PŘI DIAGNÓZE – nejmenší zachytitelný efekt")
+    print("\nACTUAL AT-DIAGNOSIS COHORT: smallest detectable effect")
     for name, (kind, n, p) in COHORT.items():
         if kind == "corr":
-            row = ", ".join(f"{k} příz.: |r| >= {min_detectable_r(n, 0.05 / k, pw):.2f}"
+            row = ", ".join(f"{k} feat.: |r| >= {min_detectable_r(n, 0.05 / k, pw):.2f}"
                             for k in args.features)
         else:
-            row = ", ".join(f"{k} příz.: d >= {min_detectable_d(n, p, 0.05 / k, pw):.2f}"
+            row = ", ".join(f"{k} feat.: d >= {min_detectable_d(n, p, 0.05 / k, pw):.2f}"
                             for k in args.features)
-        extra = "" if p is None else f", menší skupina {p:.0%}"
+        extra = "" if p is None else f", smaller group {p:.0%}"
         print(f"  {name} (N = {n}{extra}): {row}")
 
 

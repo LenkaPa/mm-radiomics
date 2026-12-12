@@ -62,6 +62,9 @@ python run.py --config config.yaml --step report
 
 All settings are in `config.yaml`. Outputs are written to `results/`.
 
+To keep your own data paths out of git, copy the file to `config.local.yaml` (ignored by git),
+edit the paths there and run with `--config config.local.yaml`.
+
 ### Feature extraction
 
 ```bash
@@ -78,7 +81,7 @@ Broken iCloud duplicates such as `1-001 2.dcm` are ignored. To try it on a few e
 To compare a result with a reference CSV:
 
 ```bash
-python scripts/compare_features.py results/features/Myel_005_VMI40.csv priznaky_Myel_005_VMI40.csv
+python scripts/compare_features.py results/features/Myel_005_VMI40.csv reference_Myel_005_VMI40.csv
 ```
 
 ## Tests

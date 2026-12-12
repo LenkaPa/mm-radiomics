@@ -1,1 +1,1 @@
-"""mm-radiomics: radiomické příznaky z DECT páteře u mnohočetného myelomu."""
+"""mm-radiomics: radiomic features from spinal dual-energy CT in multiple myeloma."""
