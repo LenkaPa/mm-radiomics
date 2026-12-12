@@ -8,6 +8,7 @@ dependencies:
   - pandas
   - pyyaml
   - simpleitk
+  - pydicom
   - statsmodels
   - pingouin        # ICC
   - plotly

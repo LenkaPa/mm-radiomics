@@ -21,6 +21,7 @@ Expected layout:
 data/
 ├── dicom/   # DICOM series (searched recursively)
 ├── masks/   # MM_NIfTI_Segmentation/Myel_XXX/*.nii.gz
+├── Spinal-Multiple-Myeloma-SEG_Table_of_image_data_description.tsv   # Series Instance UIDs
 └── Spinal-Multiple-Myeloma-SEG_Table_clinical_data.tsv
 ```
 
@@ -60,6 +61,25 @@ python run.py --config config.yaml --step report
 ```
 
 All settings are in `config.yaml`. Outputs are written to `results/`.
+
+### Feature extraction
+
+```bash
+python run.py --config config.yaml --step extract
+```
+
+For every exam × reconstruction the series is located by its Series Instance UID, the masks are resampled
+onto the image grid, and PyRadiomics features are computed for each lesion, the healthy bone of the whole spine
+and optionally each vertebra (`extraction.per_vertebra`). One CSV per exam is written to `results/features/`
+(finished exams are skipped on the next run) and all of them are merged into `results/features.csv`.
+Broken iCloud duplicates such as `1-001 2.dcm` are ignored. To try it on a few exams first, set
+`patients: [Myel_005]` and `extraction.max_lesions: 3`.
+
+To compare a result with a reference CSV:
+
+```bash
+python scripts/compare_features.py results/features/Myel_005_VMI40.csv priznaky_Myel_005_VMI40.csv
+```
 
 ## Tests
 

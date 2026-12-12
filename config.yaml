@@ -7,12 +7,13 @@ paths:
   images: data/dicom              # složka s DICOM (prohledá se rekurzivně)
   masks: data/masks               # NIfTI masky páteře a lézí (MM_NIfTI_Segmentation)
   trabecular_masks: data/zenodo   # volitelné, pro healthy_bone: trabecular
+  series_table: data/Spinal-Multiple-Myeloma-SEG_Table_of_image_data_description.tsv  # Series Instance UID rekonstrukcí
   clinical: data/Spinal-Multiple-Myeloma-SEG_Table_clinical_data.tsv
   fnb_table: data/sCTmyelomForVUT16_9_2026.xlsx  # tabulka od FNB (10. 11. 2026): CTCs, klonální PC, cytogenetika, PS, data
   output: results/
 
 patients: all                     # nebo seznam pro ladění: [Myel_003, Myel_005]
-exclude_vertebrae: {}             # např. {Myel_001: [L4, L5]} – obratle s implantátem apod.
+exclude_vertebrae: {}             # např. {Myel_001: [23, 24]} – čísla obratlů z masky páteře (implantát apod.)
 
 # dohoda s vedoucím (15. 10. 2026): jen VMI 40 keV a potlačení vápníku
 reconstructions: [VMI40, CaSupp25, CaSupp50, CaSupp75, CaSupp100]
@@ -28,6 +29,10 @@ extraction:
   params_file: params/pyradiomics.yaml
   resample_mm: [1.0, 1.0, 1.0]
   bin_width: 25
+  max_lesions: null               # null = všechny léze; na první zkoušku např. 3
+  healthy_bone: true              # zdravá kost celé páteře (obratle minus léze)
+  per_vertebra: false             # navíc zdravá kost každého obratle zvlášť (trvá déle)
+  crop_margin_voxels: 10          # okraj výřezu kolem páteře
 
 # --- RQ2 robustnost ---
 robustness:
