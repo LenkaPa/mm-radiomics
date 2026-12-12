@@ -15,6 +15,17 @@ Data are not part of this repository.
 - Images and masks: Spinal-Multiple-Myeloma-SEG on TCIA, DOI [10.7937/k4qv-hh78](https://doi.org/10.7937/k4qv-hh78)
 - Trabecular masks: Zenodo, DOI [10.5281/zenodo.21628232](https://doi.org/10.5281/zenodo.21628232)
 
+The DICOM series used by the pipeline (VMI 40 keV and calcium suppression, ~182 GB) can be downloaded
+directly from NCI Imaging Data Commons, where the collection is mirrored:
+
+```bash
+python scripts/download_images.py --config config.yaml --dry-run   # number of series and size
+python scripts/download_images.py --config config.yaml             # download into paths.images
+```
+
+Only the reconstructions and patients listed in the configuration are downloaded; running it again
+downloads only what is missing. The NIfTI masks and the TSV tables come from the TCIA collection page.
+
 Expected layout:
 
 ```

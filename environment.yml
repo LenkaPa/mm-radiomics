@@ -18,6 +18,7 @@ dependencies:
   - git
   - pip
   - pip:
+      - idc-index   # downloads the DICOM series from NCI Imaging Data Commons (scripts/download_images.py)
       # PyRadiomics is not on conda-forge for Apple Silicon and its PyPI wheels end at Python 3.9,
       # so it is built from a pinned commit of the official repository (needs a C compiler, see README)
       - pyradiomics @ git+https://github.com/AIM-Harvard/pyradiomics.git@8ed579383b44806651c463d5e691f3b2b57522ab
