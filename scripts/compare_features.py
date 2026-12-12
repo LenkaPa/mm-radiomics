@@ -1,8 +1,8 @@
-"""Porovná výsledek pipeline s referenčním CSV (např. z původního skriptu extrakce_priznaku.py).
+"""Compare a pipeline result with a reference CSV (e.g. from an earlier standalone extraction).
 
-    python scripts/compare_features.py results/features/Myel_005_VMI40.csv priznaky_Myel_005_VMI40.csv
+    python scripts/compare_features.py results/features/Myel_005_VMI40.csv reference_Myel_005_VMI40.csv
 
-Řádky se párují podle (roi, číslo ROI). Vypíše největší relativní rozdíl; pod 1e-6 = shoda.
+Rows are matched by (roi, roi id). Prints the largest relative difference; below 1e-6 = match.
 """
 import sys
 
@@ -12,6 +12,7 @@ ID_COLUMNS = ["exam", "patient", "reconstruction", "roi", "roi_id", "lesion_id"]
 
 
 def load(path):
+    """Read a feature CSV indexed by (roi, roi_id); accepts the older column name lesion_id."""
     table = pd.read_csv(path)
     if "lesion_id" in table.columns and "roi_id" not in table.columns:
         table = table.rename(columns={"lesion_id": "roi_id"})
@@ -19,19 +20,20 @@ def load(path):
 
 
 def main(new_path, ref_path):
+    """Print matched ROIs, missing ROIs and the largest relative difference; return 0 on a match."""
     new, ref = load(new_path), load(ref_path)
     common_rows = ref.index.intersection(new.index)
     missing = ref.index.difference(new.index)
     features = [c for c in ref.columns if c not in ID_COLUMNS and c in new.columns]
-    print(f"Společné ROI: {len(common_rows)} z {len(ref)} v referenci, společné příznaky: {len(features)}")
+    print(f"Common ROIs: {len(common_rows)} of {len(ref)} in reference, common features: {len(features)}")
     if len(missing):
-        print(f"V novém výsledku chybí ROI: {list(missing)}")
+        print(f"ROIs missing in the new result: {list(missing)}")
     a = ref.loc[common_rows, features].astype(float)
     b = new.loc[common_rows, features].astype(float)
     rel = ((a - b).abs() / a.abs().clip(lower=1e-9)).max()
     worst = rel.max()
-    print(f"Největší relativní rozdíl: {worst:.2e} ({rel.idxmax()})")
-    print("SHODA" if worst < 1e-6 and not len(missing) else "ROZDÍL – pošli výpis Claudovi")
+    print(f"Largest relative difference: {worst:.2e} ({rel.idxmax()})")
+    print("MATCH" if worst < 1e-6 and not len(missing) else "DIFFERENCE")
     return 0 if worst < 1e-6 else 1
 
 

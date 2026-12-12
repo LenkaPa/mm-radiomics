@@ -1,6 +1,6 @@
-"""Krok 3 (RQ2): ICC napříč perturbacemi, odstranění redundantních příznaků,
-porovnání VMI 40 keV a potlačení vápníku."""
+"""Step 3 (RQ1): ICC across perturbations, removal of redundant features,
+comparison of VMI 40 keV and calcium suppression reconstructions."""
 
 
 def run(cfg):
-    raise NotImplementedError("Analýza robustnosti zatím není hotová.")
+    raise NotImplementedError("Robustness analysis is not implemented yet.")

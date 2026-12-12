@@ -1,4 +1,5 @@
-# Nastavení PyRadiomics (https://pyradiomics.readthedocs.io/en/latest/customization.html)
+# PyRadiomics settings (https://pyradiomics.readthedocs.io/en/latest/customization.html)
+# binWidth and resampledPixelSpacing are overridden by config.yaml (extraction.bin_width, extraction.resample_mm)
 setting:
   binWidth: 25
   resampledPixelSpacing: [1, 1, 1]

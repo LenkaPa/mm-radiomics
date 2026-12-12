@@ -1,5 +1,5 @@
-"""Krok 4 (RQ4): agregace na pacienta, napojení kliniky, Spearman + FDR, konfirmační RQ4a."""
+"""Step 4 (RQ2): aggregation per patient, linking clinical data, Spearman / Mann-Whitney tests with FDR."""
 
 
 def run(cfg):
-    raise NotImplementedError("Klinická analýza zatím není hotová.")
+    raise NotImplementedError("Clinical analysis is not implemented yet.")

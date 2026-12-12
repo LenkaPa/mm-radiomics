@@ -1,8 +1,8 @@
-"""Jediný vstupní bod pipeline mm-radiomics.
+"""Single entry point of the mm-radiomics pipeline.
 
-    python run.py --config config.yaml            # celý běh
-    python run.py --config config.yaml --check    # jen kontrola vstupů
-    python run.py --config config.yaml --step report
+    python run.py --config config.yaml            # full run
+    python run.py --config config.yaml --check    # check inputs only
+    python run.py --config config.yaml --step extract
 """
 import argparse
 import sys
@@ -19,10 +19,10 @@ STEPS = {
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Radiomická pipeline pro Spinal-Multiple-Myeloma-SEG")
-    parser.add_argument("--config", default="config.yaml", help="cesta ke konfiguraci (výchozí config.yaml)")
-    parser.add_argument("--check", action="store_true", help="jen zkontroluje vstupy, nic nepočítá")
-    parser.add_argument("--step", choices=list(STEPS), help="spustí jen jeden krok")
+    parser = argparse.ArgumentParser(description="Radiomics pipeline for Spinal-Multiple-Myeloma-SEG")
+    parser.add_argument("--config", default="config.yaml", help="path to the configuration (default config.yaml)")
+    parser.add_argument("--check", action="store_true", help="only check the inputs, compute nothing")
+    parser.add_argument("--step", choices=list(STEPS), help="run a single step")
     args = parser.parse_args(argv)
 
     cfg = config.load(args.config)
@@ -33,7 +33,7 @@ def main(argv=None):
 
     steps = [args.step] if args.step else list(STEPS)
     for name in steps:
-        print(f"== krok: {name}")
+        print(f"== step: {name}")
         STEPS[name](cfg)
     return 0
 
