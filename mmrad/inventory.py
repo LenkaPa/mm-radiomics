@@ -23,7 +23,7 @@ def run(cfg, check_only=False):
     paths = cfg["paths"]
     exams = select_patients(find_mask_exams(paths["masks"]), cfg.get("patients", "all"))
     print(f"Nalezeno vyšetření s maskami: {len(exams)}")
-    for name in ("images", "clinical"):
+    for name in ("images", "series_table", "clinical"):
         if not Path(paths[name]).exists():
             print(f"VAROVÁNÍ: {name} ({paths[name]}) neexistuje")
     # TODO: najít DICOM série podle SeriesDescription, ověřit geometrii vůči maskám,
