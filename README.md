@@ -89,6 +89,36 @@ and optionally each vertebra (`extraction.per_vertebra`). One CSV per exam is wr
 Broken iCloud duplicates such as `1-001 2.dcm` are ignored. To try it on a few exams first, set
 `patients: [Myel_005]` and `extraction.max_lesions: 3`.
 
+### Input check (`inventory.csv`)
+
+`python run.py --config config.yaml --check` (and the first step of a full run) reads only the DICOM headers
+and writes `results/inventory.csv`: one row per exam × reconstruction with the series UID, number of slices,
+slice spacing, missing slices, whether the masks have the same axes as the image and how much of the spine
+mask lies inside the image, the number of lesions (all and above `roi.lesion_min_volume_mm3`), the link to the
+clinical tables, which outputs already exist, and a status `ok` / `warning` / `error` with the reason.
+
+### Perturbations and robustness (RQ1)
+
+With `robustness.extract_perturbations: true`, the extraction step also computes every ROI again with the
+perturbations from `robustness.perturbations`: the mask eroded and dilated by one voxel, and resampling to
+other voxel sizes (0.8 mm and 1.5 mm). They are saved to `results/perturbations/<exam>_<reconstruction>.csv`
+(column `perturbation`) and merged into `results/perturbations.csv`. When the original features of an exam
+already exist, only the perturbations are computed. `extraction.workers` runs several exams in parallel
+(each worker needs several GB of RAM).
+
+```bash
+python run.py --config config.yaml --step extract      # features + perturbations
+python run.py --config config.yaml --step robustness   # ICC, robust and non-redundant features
+```
+
+The robustness step computes, for every reconstruction, ROI type and feature, the ICC (`robustness.icc_type`,
+default ICC(2,1)) with its confidence interval, separately for the mask perturbations (original, eroded,
+dilated) and the resampling perturbations (1.0, 0.8, 1.5 mm). A feature is robust when the lower bound of the
+CI is at least `robustness.icc_threshold` in both groups. Robust features are then sorted by this lower bound
+and a feature is kept only if its absolute Spearman correlation with every already kept feature is at most
+`robustness.redundancy_threshold`. Outputs in `results/robustness/`: `icc.csv`, `features.csv`
+(columns `robust`, `selected`, `redundant_with`), `summary.csv` and `summary_by_class.csv`.
+
 To compare a result with a reference CSV:
 
 ```bash
