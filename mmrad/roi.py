@@ -2,6 +2,8 @@
 
 All arrays are numpy arrays with axes (z, y, x); spacing_mm uses the same order.
 """
+import re
+
 import numpy as np
 
 
@@ -42,3 +44,40 @@ def healthy_bone_per_vertebra(spine_labels, lesion_labels, spacing_mm, dilation_
     for label in np.unique(spine_labels[bone]):
         out[int(label)] = bone & (spine_labels == label)
     return out
+
+
+def erode_voxels(mask, voxels=1):
+    """Shrink a binary mask by a number of voxels (ball kernel on the voxel grid, SimpleITK)."""
+    import SimpleITK as sitk
+
+    if voxels <= 0 or not mask.any():
+        return mask.astype(bool)
+    img = sitk.GetImageFromArray(mask.astype(np.uint8))
+    return sitk.GetArrayFromImage(sitk.BinaryErode(img, [voxels] * 3, sitk.sitkBall)) > 0
+
+
+def dilate_voxels(mask, voxels=1):
+    """Grow a binary mask by a number of voxels (ball kernel on the voxel grid, SimpleITK)."""
+    import SimpleITK as sitk
+
+    if voxels <= 0 or not mask.any():
+        return mask.astype(bool)
+    img = sitk.GetImageFromArray(mask.astype(np.uint8))
+    return sitk.GetArrayFromImage(sitk.BinaryDilate(img, [voxels] * 3, sitk.sitkBall)) > 0
+
+
+_MASK_PERTURBATION = re.compile(r"^(erode|dilate)_(\d+)voxels?$")
+
+
+def parse_mask_perturbation(name):
+    """'erode_1voxel' -> ('erode', 1), 'dilate_2voxels' -> ('dilate', 2); ValueError for other names."""
+    match = _MASK_PERTURBATION.match(name)
+    if not match:
+        raise ValueError(f"Unknown mask perturbation '{name}', use e.g. erode_1voxel or dilate_1voxel.")
+    return match.group(1), int(match.group(2))
+
+
+def perturb_mask(mask, name):
+    """Apply a mask perturbation given by its name from config.yaml (e.g. erode_1voxel)."""
+    operation, voxels = parse_mask_perturbation(name)
+    return erode_voxels(mask, voxels) if operation == "erode" else dilate_voxels(mask, voxels)

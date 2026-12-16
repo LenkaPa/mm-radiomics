@@ -33,15 +33,18 @@ extraction:
   healthy_bone: true              # healthy bone of the whole spine (vertebrae minus lesions)
   per_vertebra: false             # also healthy bone of each vertebra separately (slower)
   crop_margin_voxels: 10          # margin of the crop around the spine
+  workers: 1                      # exams computed in parallel; each worker needs several GB of RAM
 
 # --- RQ1: robustness ---
 robustness:
+  extract_perturbations: true     # the extract step also computes the perturbed ROIs (results/perturbations/)
   perturbations:
-    mask: [erode_1voxel, dilate_1voxel]
-    resample_mm: [0.8, 1.5]
-  icc_type: ICC2
-  icc_threshold: 0.75
-  redundancy_threshold: 0.9
+    mask: [erode_1voxel, dilate_1voxel]   # mask shrunk / grown by one voxel
+    resample_mm: [0.8, 1.5]               # resampling voxel size instead of extraction.resample_mm
+  icc_type: ICC2                  # ICC1, ICC2 (absolute agreement) or ICC3 (consistency), single measurement
+  confidence: 0.95                # confidence interval of the ICC
+  icc_threshold: 0.75             # robust = lower CI bound >= threshold for mask and resampling perturbations
+  redundancy_threshold: 0.9       # robust features with |Spearman rho| above this are redundant
 
 # --- RQ2: clinical markers ---
 clinical:

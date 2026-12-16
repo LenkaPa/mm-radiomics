@@ -6,6 +6,7 @@ dependencies:
   - numpy
   - scipy
   - pandas
+  - openpyxl       # reads the additional clinical table (.xlsx)
   - pyyaml
   - simpleitk
   - pydicom
