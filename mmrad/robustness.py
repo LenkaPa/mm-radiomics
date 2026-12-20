@@ -17,6 +17,7 @@ Outputs in results/robustness/:
   features.csv          one row per reconstruction x ROI type x feature: ICC of both groups, robust, selected
   summary.csv           number of robust and selected features per reconstruction and ROI type
   summary_by_class.csv  the same per feature class (firstorder, glcm, ...)
+  lesion_volume.csv     lesions only: robust features when only lesions above a minimum volume are used
 """
 from pathlib import Path
 
@@ -162,6 +163,37 @@ def select_features(icc_table, original, threshold, redundancy_threshold):
     return wide
 
 
+def lesion_volume_check(original, perturbed, groups, cfg, volume_column="shape_VoxelVolume"):
+    """Number of robust lesion features when only lesions with at least the given volume (mm3, of the
+    original ROI) are used, for each threshold in robustness.lesion_volume_check_mm3."""
+    import pandas as pd
+
+    rob = cfg["robustness"]
+    thresholds = rob.get("lesion_volume_check_mm3", [50, 200, 500, 1000]) or []
+    lesions = original[original["roi"] == "lesion"]
+    if not thresholds or lesions.empty or volume_column not in lesions.columns:
+        return None
+    rows = []
+    for minimum in thresholds:
+        kept = lesions[lesions[volume_column] >= minimum]
+        keys = kept.set_index(KEY_COLUMNS).index
+        pert = perturbed[perturbed["roi"] == "lesion"]
+        pert = pert[pert.set_index(KEY_COLUMNS).index.isin(keys)]
+        if len(kept) < 3:
+            continue
+        icc_table = compute_icc(kept, pert, groups, rob["icc_type"], rob.get("confidence", 0.95))
+        sel = select_features(icc_table, kept, rob["icc_threshold"], rob["redundancy_threshold"])
+        for recon, part in sel.groupby("reconstruction"):
+            row = {"min_volume_mm3": minimum, "reconstruction": recon,
+                   "n_lesions": int((kept["reconstruction"] == recon).sum()),
+                   "n_robust": int(part["robust"].sum()), "n_selected": int(part["selected"].sum())}
+            for group in groups:
+                row[f"n_robust_{group}"] = int((part[f"ci_low_{group}"] >= rob["icc_threshold"]).sum())
+                row[f"median_icc_{group}"] = float(part[f"icc_{group}"].median())
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def run(cfg):
     """Pipeline step: ICC, robust and non-redundant features, summary per reconstruction."""
     paths = cfg["paths"]
@@ -201,5 +233,12 @@ def run(cfg):
     by_class.to_csv(out / "summary_by_class.csv", index=False)
 
     print(summary.to_string(index=False))
+
+    volume_table = lesion_volume_check(original, perturbed, groups, cfg)
+    if volume_table is not None and not volume_table.empty:
+        volume_table.to_csv(out / "lesion_volume.csv", index=False)
+        print("\nLesions above a minimum volume only:")
+        print(volume_table[["min_volume_mm3", "reconstruction", "n_lesions", "n_robust", "n_selected"]
+                           + [c for c in volume_table.columns if c.startswith("n_robust_")]].to_string(index=False))
     print(f"Results: {out}")
     return summary

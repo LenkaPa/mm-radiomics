@@ -95,3 +95,16 @@ def test_run_writes_outputs(tmp_path):
     assert summary.loc[0, "n_robust"] == 3 and summary.loc[0, "n_selected"] == 2
     for name in ("icc.csv", "features.csv", "summary.csv", "summary_by_class.csv"):
         assert (tmp_path / "robustness" / name).exists()
+
+
+def test_lesion_volume_check():
+    original, perturbed = synthetic_tables()
+    for table in (original, perturbed):
+        table["roi"] = "lesion"
+        table["shape_VoxelVolume"] = 1.0
+    original["shape_VoxelVolume"] = np.arange(len(original)) * 100.0
+    cfg = config.load("config.yaml")
+    groups = {"mask": ["erode_1voxel", "dilate_1voxel"], "resampling": ["resample_0.8mm", "resample_1.5mm"]}
+    table = robustness.lesion_volume_check(original, perturbed, groups, cfg).set_index("min_volume_mm3")
+    assert table.loc[50, "n_lesions"] == 39 and table.loc[1000, "n_lesions"] == 30
+    assert {"n_robust", "n_selected", "n_robust_mask", "median_icc_resampling"} <= set(table.columns)

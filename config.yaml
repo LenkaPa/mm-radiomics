@@ -45,6 +45,7 @@ robustness:
   confidence: 0.95                # confidence interval of the ICC
   icc_threshold: 0.75             # robust = lower CI bound >= threshold for mask and resampling perturbations
   redundancy_threshold: 0.9       # robust features with |Spearman rho| above this are redundant
+  lesion_volume_check_mm3: [50, 200, 500, 1000]   # extra check: lesion robustness using only lesions above each volume
 
 # --- RQ2: clinical markers ---
 clinical:
