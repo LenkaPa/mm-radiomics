@@ -63,8 +63,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Find vertebrae with metal implants")
     parser.add_argument("--config", default="config.yaml")
     parser.add_argument("--exams", nargs="+", required=True, help="exam IDs, e.g. Myel_001 Myel_018_a")
-    parser.add_argument("--reconstruction", default="VMI40")
-    parser.add_argument("--threshold", type=float, default=2500, help="voxels at or above this value are counted")
+    parser.add_argument("--reconstruction", default="CaSupp100",
+                        help="calcium suppression 100 separates metal from dense bone")
+    parser.add_argument("--threshold", type=float, default=1000,
+                        help="voxels at or above this value are counted")
     args = parser.parse_args(argv)
 
     import SimpleITK as sitk
