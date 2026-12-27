@@ -119,6 +119,17 @@ and a feature is kept only if its absolute Spearman correlation with every alrea
 `robustness.redundancy_threshold`. Outputs in `results/robustness/`: `icc.csv`, `features.csv`
 (columns `robust`, `selected`, `redundant_with`), `summary.csv` and `summary_by_class.csv`.
 
+### Metal implants
+
+Vertebrae with metal implants are left out of the healthy bone through `exclude_vertebrae`. To find them:
+
+```bash
+python scripts/find_implants.py --config config.yaml --exams Myel_001 Myel_040
+```
+
+It lists the vertebrae with very bright voxels and saves projections with the vertebra labels to
+`results/implants/`.
+
 To compare a result with a reference CSV:
 
 ```bash
