@@ -9,18 +9,18 @@ sitk = pytest.importorskip("SimpleITK")
 pytest.importorskip("pydicom")
 pytest.importorskip("radiomics")
 
-from mmrad import config, dicom, extract, inventory, robustness  # noqa: E402
+from mmrad import config, dicom, extract, implants, inventory, robustness  # noqa: E402
 
 UID = "1.2.3.4.5"
 
 
-def make_dataset(root, exams=("Myel_900",)):
+def make_dataset(root, exams=("Myel_900",), metal=()):
     """Synthetic CT 40x40x30 with a 'spine' (2 vertebrae) and two lesions, written as DICOM slices.
     Each exam gets a different intensity and noise level and its own series UID."""
     rows = []
     for i, exam in enumerate(exams):
         uid = UID if i == 0 else f"{UID}.{i}"
-        write_exam(root, exam, uid, seed=i)
+        write_exam(root, exam, uid, seed=i, metal=exam in metal)
         rows.append([exam, uid])
     table = root / "series.tsv"
     with open(table, "w", newline="", encoding="utf-8") as f:
@@ -30,7 +30,7 @@ def make_dataset(root, exams=("Myel_900",)):
     return table
 
 
-def write_exam(root, exam, uid, seed=0):
+def write_exam(root, exam, uid, seed=0, metal=False):
     rng = np.random.default_rng(seed)
     shape = (30, 40, 40)  # z, y, x
     ct = rng.normal(200 + 30 * seed, 40 + 10 * seed, shape).astype(np.int16)
@@ -41,6 +41,8 @@ def write_exam(root, exam, uid, seed=0):
     lesions[6:11, 15:21, 15:21] = 1
     lesions[18:24, 18:25, 14:20] = 2
     ct[lesions > 0] -= 120
+    if metal:
+        ct[16:18, 10:20, 25:27] = 2500  # screw in vertebra 21
 
     img = sitk.GetImageFromArray(ct)
     img.SetSpacing((0.7, 0.7, 0.6))
@@ -155,3 +157,38 @@ def test_inventory(tmp_path):
     assert ok["axes_match"] == "True" and float(ok["mask_inside_image_pct"]) == 100
     assert ok["n_lesions"] == "2" and ok["n_lesions_extracted"] == "2"
     assert rows["Myel_902"]["status"] == "error" and "UID missing" in rows["Myel_902"]["warnings"]
+
+
+def test_implant_found_and_excluded(tmp_path):
+    exams = ["Myel_900", "Myel_901"]
+    cfg = config_for(tmp_path, make_dataset(tmp_path, exams, metal=["Myel_901"]))
+    cfg["implants"] = {"reconstruction": "VMI40", "threshold": 1500}
+    cfg["robustness"]["extract_perturbations"] = False
+    cfg["extraction"].update(per_vertebra=True, workers=2)
+    assert extract.run(cfg) == []
+
+    results = tmp_path / "results"
+    with open(results / "implants.csv", encoding="utf-8") as f:
+        rows = {r["exam"]: r for r in csv.DictReader(f)}
+    assert rows["Myel_900"]["status"] == "no implant"
+    assert rows["Myel_901"]["status"] == "implant" and rows["Myel_901"]["excluded_vertebrae"] == "21"
+    assert [p.name for p in (results / "implants").iterdir()] == ["Myel_901.png"]
+    with open(results / "features.csv", encoding="utf-8") as f:
+        vertebrae = [(r["exam"], r["roi_id"]) for r in csv.DictReader(f) if r["roi"] == "vertebra"]
+    assert vertebrae == [("Myel_900", "20"), ("Myel_900", "21"), ("Myel_901", "20")]
+
+    # the inventory reports the exclusion and a second search reuses the table
+    inventory.run(cfg, check_only=True)
+    with open(results / "inventory.csv", encoding="utf-8") as f:
+        assert {r["exam"]: r["excluded_vertebrae"] for r in csv.DictReader(f)} == {"Myel_900": "", "Myel_901": "21"}
+    mtime = (results / "implants.csv").stat().st_mtime
+    implants.run(cfg)
+    assert (results / "implants.csv").stat().st_mtime == mtime
+
+
+def test_missing_search_reconstruction_does_not_stop_extraction(tmp_path):
+    cfg = config_for(tmp_path, make_dataset(tmp_path))  # only VMI40 exists, the default search needs CaSupp100
+    cfg["robustness"]["extract_perturbations"] = False
+    assert extract.run(cfg) == []
+    with open(tmp_path / "results" / "implants.csv", encoding="utf-8") as f:
+        assert next(csv.DictReader(f))["status"] == "not searched"

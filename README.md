@@ -121,14 +121,22 @@ and a feature is kept only if its absolute Spearman correlation with every alrea
 
 ### Metal implants
 
-Vertebrae with metal implants are left out of the healthy bone through `exclude_vertebrae`. To find them:
+Vertebrae with metal implants are found automatically and left out of the healthy bone. No list of
+patients is needed. The search runs before the extraction, or on its own:
 
 ```bash
-python scripts/find_implants.py --config config.yaml --exams Myel_001 Myel_040
+python run.py --config config.yaml --step implants
 ```
 
-It lists the vertebrae with very bright voxels and saves projections with the vertebra labels to
-`results/implants/`.
+Metal is every voxel at or above `implants.threshold` in the reconstruction `implants.reconstruction`.
+A vertebra is excluded when at least `implants.min_voxels` metal voxels lie inside its mask, or when it lies
+between two such vertebrae joined by the same metal object (screws and a rod). The result is
+`results/implants.csv`, and `results/implants/<exam>.png` shows every spine with an implant for a visual check.
+
+The default threshold is meant for calcium suppression 100, where dense bone is dark. For another
+reconstruction, set the threshold so that it lies above the densest bone. Other vertebrae can be
+excluded by hand in `exclude_vertebrae`. Lesions are not affected. Feature files that already exist are not
+recomputed when the excluded vertebrae change; move them away first.
 
 To compare a result with a reference CSV:
 

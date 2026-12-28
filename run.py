@@ -7,10 +7,11 @@
 import argparse
 import sys
 
-from mmrad import clinical, config, extract, inventory, report, robustness
+from mmrad import clinical, config, extract, implants, inventory, report, robustness
 
 STEPS = {
     "inventory": inventory.run,
+    "implants": implants.run,
     "extract": extract.run,
     "robustness": robustness.run,
     "clinical": clinical.run,

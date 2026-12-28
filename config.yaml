@@ -13,7 +13,7 @@ paths:
   output: results/
 
 patients: all                     # or a list for testing, e.g. [Myel_003, Myel_005]
-exclude_vertebrae: {}             # e.g. {Myel_001: [23, 24]}: vertebra labels from the spine mask (implants etc.)
+exclude_vertebrae: {}             # vertebrae to leave out by hand, e.g. {Myel_001: [23, 24]}; implants are found automatically
 
 # analysed reconstructions: virtual monoenergetic 40 keV and calcium suppression indices
 reconstructions: [VMI40, CaSupp25, CaSupp50, CaSupp75, CaSupp100]
@@ -23,6 +23,13 @@ roi:
   healthy_bone: vertebra_minus_lesions   # or: trabecular
   lesion_dilation_mm: 3                  # margin around lesions removed from healthy bone
   lesion_min_volume_mm3: 50              # smaller lesions are skipped
+
+# --- metal implants: vertebrae with metal are left out of the healthy bone ---
+implants:
+  detect: true
+  reconstruction: CaSupp100       # image searched for metal; the threshold below is meant for this one
+  threshold: 1000                 # voxels at or above this value are metal
+  min_voxels: 5                   # fewer metal voxels in a vertebra are ignored
 
 # --- feature extraction ---
 extraction:
