@@ -5,7 +5,8 @@ For every exam x reconstruction:
   2. read it as a 3D image (slices sorted by z, iCloud duplicates skipped),
   3. resample the spine and lesion masks onto the image grid (by physical position),
   4. crop a box around the spine (faster computation),
-  5. build ROIs: each lesion, healthy bone of the whole spine, optionally each vertebra,
+  5. build ROIs: each lesion, healthy bone of the whole spine (without vertebrae with metal implants,
+     see implants.py), optionally each vertebra,
   6. compute features and save results/features/<exam>_<reconstruction>.csv,
   7. for the robustness analysis (RQ1), compute the same ROIs again with perturbed masks
      (eroded / dilated) and with a different resampling voxel size, and save them to
@@ -25,7 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
-from mmrad import dicom, inventory, roi
+from mmrad import dicom, implants, inventory, roi
 from mmrad.inventory import patient_of
 
 
@@ -246,6 +247,8 @@ def process_job(job, cfg=None, extractors=None):
 
 def run(cfg):
     """Pipeline step: extract features (and their perturbations) for all selected exams and reconstructions."""
+    implants.run(cfg)
+    cfg = {**cfg, "exclude_vertebrae": implants.excluded_vertebrae(cfg)}
     paths = cfg["paths"]
     out_dir = Path(paths["output"]) / "features"
     pert_dir = Path(paths["output"]) / "perturbations"

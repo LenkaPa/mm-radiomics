@@ -144,11 +144,11 @@ def clinical_ids(paths, log=print):
 
 # --- step -----------------------------------------------------------------------------------------
 
-def check_exam(cfg, exam_id, spine_path, lesion_path, series, folders, tcia_ids, fnb_ids):
+def check_exam(cfg, exam_id, spine_path, lesion_path, series, folders, tcia_ids, fnb_ids, excluded_vertebrae):
     """Rows of the inventory for one exam (one row per reconstruction)."""
     out_dir = Path(cfg["paths"]["output"])
     min_volume = cfg["roi"]["lesion_min_volume_mm3"]
-    excluded = (cfg.get("exclude_vertebrae") or {}).get(exam_id, [])
+    excluded = excluded_vertebrae.get(exam_id, [])
     exam_warnings = []
 
     spine = mask_geometry(spine_path)
@@ -158,7 +158,7 @@ def check_exam(cfg, exam_id, spine_path, lesion_path, series, folders, tcia_ids,
     if spine["bbox"] is None:
         exam_warnings.append("spine mask is empty")
     if excluded:
-        exam_warnings.append(f"vertebrae excluded in config: {excluded}")
+        exam_warnings.append(f"vertebrae excluded: {excluded}")
 
     rows = []
     for recon in cfg["reconstructions"]:
@@ -217,6 +217,8 @@ def check_exam(cfg, exam_id, spine_path, lesion_path, series, folders, tcia_ids,
 def run(cfg, check_only=False):
     """Check all selected exams and reconstructions and save results/inventory.csv.
     The same check runs in the --check mode and as the first step of a full run."""
+    from mmrad import implants
+
     paths = cfg["paths"]
     exams = select_patients(find_mask_exams(paths["masks"]), cfg.get("patients", "all"))
     print(f"Exams with masks found: {len(exams)}")
@@ -232,11 +234,13 @@ def run(cfg, check_only=False):
     print(f"Scanning DICOM folder {paths['images']} ...")
     folders = dicom.index_folders(paths["images"])
     tcia_ids, fnb_ids = clinical_ids(paths)
+    excluded_vertebrae = implants.excluded_vertebrae(cfg)
 
     rows = []
     for i, (exam_id, (spine_path, lesion_path)) in enumerate(exams.items(), 1):
         try:
-            exam_rows = check_exam(cfg, exam_id, spine_path, lesion_path, series, folders, tcia_ids, fnb_ids)
+            exam_rows = check_exam(cfg, exam_id, spine_path, lesion_path, series, folders, tcia_ids, fnb_ids,
+                                   excluded_vertebrae)
         except Exception as e:  # e.g. a broken mask file
             exam_rows = [{"exam": exam_id, "patient": patient_of(exam_id), "reconstruction": recon,
                           "status": "error", "warnings": f"cannot check exam: {e}"}
