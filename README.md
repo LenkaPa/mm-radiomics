@@ -130,11 +130,12 @@ python run.py --config config.yaml --step implants
 
 Metal is every voxel at or above `implants.threshold` in the reconstruction `implants.reconstruction`.
 A vertebra is excluded when at least `implants.min_voxels` metal voxels lie inside its mask, or when it lies
-between two such vertebrae joined by the same metal object (screws and a rod). The result is
+between two such vertebrae joined by the same metal object (screws and a rod). Thin rods look darker, so
+the parts are joined through voxels at or above the lower `implants.join_threshold`. The result is
 `results/implants.csv`, and `results/implants/<exam>.png` shows every spine with an implant for a visual check.
 
 The default threshold is meant for calcium suppression 100, where dense bone is dark. For another
-reconstruction, set the threshold so that it lies above the densest bone. Other vertebrae can be
+reconstruction, set both thresholds so that they lie above the densest bone. Other vertebrae can be
 excluded by hand in `exclude_vertebrae`. Lesions are not affected. Feature files that already exist are not
 recomputed when the excluded vertebrae change; move them away first.
 

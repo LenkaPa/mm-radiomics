@@ -29,6 +29,7 @@ implants:
   detect: true
   reconstruction: CaSupp100       # image searched for metal; the threshold below is meant for this one
   threshold: 1000                 # voxels at or above this value are metal
+  join_threshold: 700             # metal parts joined by voxels at or above this value are one object (thin rods)
   min_voxels: 5                   # fewer metal voxels in a vertebra are ignored
 
 # --- feature extraction ---
