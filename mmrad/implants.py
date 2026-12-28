@@ -2,7 +2,8 @@
 
 For every exam, one reconstruction (`implants.reconstruction`) is searched for metal: voxels at or above
 `implants.threshold`. Calcium suppression 100 is used by default, because it darkens even dense bone while
-metal stays bright. Connected metal voxels form one object (e.g. two screws joined by a rod). A vertebra is
+metal stays bright. Metal parts joined by voxels at or above the lower `implants.join_threshold` form one
+object (e.g. two screws and a rod; thin rods look darker because of the partial volume effect). A vertebra is
 excluded when
   - at least `implants.min_voxels` metal voxels lie inside its mask, or
   - it lies between two such vertebrae joined by the same metal object.
@@ -19,8 +20,9 @@ import numpy as np
 
 from mmrad import dicom, inventory
 
-DEFAULTS = {"detect": True, "reconstruction": "CaSupp100", "threshold": 1000, "min_voxels": 5}
-COLUMNS = ["exam", "reconstruction", "threshold", "min_voxels", "status", "excluded_vertebrae",
+DEFAULTS = {"detect": True, "reconstruction": "CaSupp100", "threshold": 1000, "join_threshold": 700, "min_voxels": 5}
+SEARCH_KEYS = ("threshold", "join_threshold", "min_voxels")
+COLUMNS = ["exam", "reconstruction", *SEARCH_KEYS, "status", "excluded_vertebrae",
            "metal_vertebrae", "n_metal_voxels", "max_value", "message"]
 
 
@@ -29,7 +31,7 @@ def settings(cfg):
     return {**DEFAULTS, **(cfg.get("implants") or {})}
 
 
-def find_metal_vertebrae(image, spine, threshold, min_voxels):
+def find_metal_vertebrae(image, spine, threshold, min_voxels, join_threshold=None):
     """Return ({vertebra label: number of metal voxels}, sorted labels to exclude).
 
     image, spine: arrays (z, y, x) of the same shape. Vertebrae are ordered by their z position,
@@ -43,7 +45,9 @@ def find_metal_vertebrae(image, spine, threshold, min_voxels):
     if not touched:
         return {}, []
 
-    objects = sitk.GetArrayFromImage(sitk.ConnectedComponent(sitk.GetImageFromArray(metal.astype(np.uint8)), True))
+    joining = metal if join_threshold is None else image >= min(threshold, join_threshold)
+    objects = sitk.GetArrayFromImage(
+        sitk.ConnectedComponent(sitk.GetImageFromArray(joining.astype(np.uint8)), True))
     center = {int(label): float(np.nonzero(spine == label)[0].mean()) for label in np.unique(spine) if label > 0}
     excluded = set(touched)
     for obj in np.unique(objects[inside]):
@@ -86,7 +90,7 @@ def search_exam(exam, folder, spine_path, opts, picture_dir):
 
     from mmrad import extract
 
-    row = {"exam": exam, **{k: opts[k] for k in ("reconstruction", "threshold", "min_voxels")}}
+    row = {"exam": exam, **{k: opts[k] for k in ("reconstruction", *SEARCH_KEYS)}}
     if folder is None:
         return {**row, "status": "not searched", "message": f"{opts['reconstruction']} series not found"}
     messages = []
@@ -98,7 +102,8 @@ def search_exam(exam, folder, spine_path, opts, picture_dir):
         spacing = tuple(reversed(volume.GetSpacing()))
         box = crop_box(spine, spacing)
         image, spine = sitk.GetArrayFromImage(volume)[box], spine[box]
-        touched, excluded = find_metal_vertebrae(image, spine, opts["threshold"], opts["min_voxels"])
+        touched, excluded = find_metal_vertebrae(image, spine, opts["threshold"], opts["min_voxels"],
+                                                 opts["join_threshold"])
         if excluded:
             save_picture(image, spine, spacing, excluded, Path(picture_dir) / f"{exam}.png",
                          f"{exam} {opts['reconstruction']}", vmax=opts["threshold"])
@@ -123,8 +128,8 @@ def read_table(cfg):
         return {}
     with open(path, newline="", encoding="utf-8") as f:
         return {r["exam"]: r for r in csv.DictReader(f)
-                if r["reconstruction"] == opts["reconstruction"] and float(r["threshold"]) == opts["threshold"]
-                and int(r["min_voxels"]) == opts["min_voxels"]}
+                if r["reconstruction"] == opts["reconstruction"]
+                and all(k in r and float(r[k]) == opts[k] for k in SEARCH_KEYS)}
 
 
 def excluded_vertebrae(cfg):

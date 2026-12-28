@@ -29,6 +29,14 @@ def test_vertebra_bridged_by_rod_is_excluded():
     assert excluded == [20, 21, 22]
 
 
+def test_darker_rod_still_joins_screws():
+    image, spine = spine_with_bone()
+    image[5, 2:14, 5] = image[25, 2:14, 5] = 2000
+    image[6:25, 13, 5] = 800        # thin rod below the metal threshold
+    assert implants.find_metal_vertebrae(image, spine, 1000, 5)[1] == [20, 22]
+    assert implants.find_metal_vertebrae(image, spine, 1000, 5, join_threshold=700)[1] == [20, 21, 22]
+
+
 def test_separate_implants_do_not_exclude_vertebrae_between():
     image, spine = spine_with_bone()
     image[5, 2:14, 5] = 2000
@@ -52,3 +60,9 @@ def test_few_bright_voxels_ignored():
 
 def test_defaults_used_without_config_section():
     assert implants.settings({}) == implants.DEFAULTS
+
+
+def test_table_with_other_settings_is_not_reused(tmp_path):
+    (tmp_path / "implants.csv").write_text(
+        "exam,reconstruction,threshold,min_voxels,status,excluded_vertebrae\nA,CaSupp100,1000,5,implant,20\n")
+    assert implants.read_table({"paths": {"output": str(tmp_path)}}) == {}
